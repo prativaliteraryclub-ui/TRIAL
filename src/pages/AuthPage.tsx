@@ -247,6 +247,7 @@ export function AuthPage({
 
       const code = (err as { code?: string })?.code || '';
       const raw = err instanceof Error ? err.message : 'Authentication failed.';
+      console.error('Email/password auth error:', code || raw, err);
       let friendly = raw;
       if (
         code === 'auth/invalid-credential' ||
@@ -265,15 +266,36 @@ export function AuthPage({
       ) {
         friendly = 'User already exists. Please sign in';
       } else if (
+        code === 'auth/weak-password' ||
+        raw.includes('auth/weak-password')
+      ) {
+        friendly = 'Password must be at least 6 characters.';
+      } else if (
         code === 'auth/too-many-requests' ||
         raw.includes('auth/too-many-requests')
       ) {
         friendly = 'Too many attempts. Please wait a moment and try again.';
       } else if (
         code === 'auth/operation-not-allowed' ||
-        raw.includes('auth/operation-not-allowed')
+        raw.includes('auth/operation-not-allowed') ||
+        raw.includes('PASSWORD_LOGIN_DISABLED')
       ) {
-        friendly = 'Email/password sign-in is not yet enabled in Firebase Console Authentication > Sign-in method.';
+        friendly = 'Email/Password sign-in is disabled in Firebase Console (gen-lang-client-0724052206 → Authentication → Sign-in method → Email/Password → Enable).';
+      } else if (
+        code === 'auth/unauthorized-domain' ||
+        raw.includes('auth/unauthorized-domain')
+      ) {
+        friendly = `This domain (${window.location.hostname}) is not allowed in Firebase Console → Authentication → Settings → Authorized domains.`;
+      } else if (
+        code === 'auth/network-request-failed' ||
+        raw.includes('auth/network-request-failed')
+      ) {
+        friendly = 'Network error connecting to Firebase. Check your connection or disable blockers and try again.';
+      } else if (
+        code === 'auth/user-disabled' ||
+        raw.includes('auth/user-disabled')
+      ) {
+        friendly = 'This account has been disabled in Firebase Authentication.';
       }
       setError(friendly);
       setMood('error');
@@ -292,17 +314,39 @@ export function AuthPage({
       onToast('success', 'Signed in with Google', 'Welcome back to SheetCraft.');
       onAuthComplete(profile);
     } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
       const raw = err instanceof Error ? err.message : 'Google sign-in failed.';
-      if (raw.includes('auth/popup-closed-by-user') || raw.includes('auth/cancelled-popup-request')) {
+      console.error('Google sign-in error:', code || raw, err);
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        raw.includes('auth/popup-closed-by-user') ||
+        raw.includes('auth/cancelled-popup-request')
+      ) {
         setMood('idle');
-      } else if (raw.includes('auth/operation-not-allowed')) {
-        setError('Google sign-in is not yet enabled in Firebase Console Authentication > Sign-in method.');
+      } else if (code === 'auth/operation-not-allowed' || raw.includes('auth/operation-not-allowed')) {
+        setError('Google sign-in is disabled in Firebase Console (gen-lang-client-0724052206 → Authentication → Sign-in method → Google → Enable).');
         setMood('error');
-      } else if (raw.includes('auth/popup-blocked')) {
-        setError('Popup was blocked by your browser. Please allow popups and try again.');
+      } else if (code === 'auth/unauthorized-domain' || raw.includes('auth/unauthorized-domain')) {
+        setError(`This domain (${window.location.hostname}) is not listed in Firebase Authorized domains. Add it in Firebase Console → Authentication → Settings → Authorized domains.`);
+        setMood('error');
+      } else if (code === 'auth/popup-blocked' || raw.includes('auth/popup-blocked')) {
+        setError('Your browser blocked the Google sign-in popup. Allow popups for this site or open the app in its own tab.');
+        setMood('error');
+      } else if (code === 'auth/internal-error' || raw.includes('auth/internal-error')) {
+        setError('Google sign-in hit an internal browser error (common when third-party cookies are blocked in an embedded preview). Open the app in a new tab and try again.');
+        setMood('error');
+      } else if (code === 'auth/web-storage-unsupported' || raw.includes('auth/web-storage-unsupported')) {
+        setError('Your browser is blocking storage/cookies needed for Google sign-in. Allow cookies or open the app in a regular tab.');
+        setMood('error');
+      } else if (code === 'auth/network-request-failed' || raw.includes('auth/network-request-failed')) {
+        setError('Network error while connecting to Google sign-in. Check your connection or disable ad/tracker blockers and try again.');
+        setMood('error');
+      } else if (code === 'auth/account-exists-with-different-credential' || raw.includes('auth/account-exists-with-different-credential')) {
+        setError('An account already exists with this email using a different sign-in method. Try signing in with email and password.');
         setMood('error');
       } else {
-        setError(raw);
+        setError(`Google sign-in failed (${code || 'unknown error'}). Please open the app in a new tab and try again.`);
         setMood('error');
       }
     } finally {

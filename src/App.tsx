@@ -224,7 +224,8 @@ export default function App() {
   // Subscribe to Firebase Auth only — enforce strict email verification, no Firestore reads/writes
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
-      if (!fbUser || !fbUser.emailVerified) {
+      const isGoogleUser = Boolean(fbUser?.providerData.some((p) => p.providerId === 'google.com'));
+      if (!fbUser || (!fbUser.emailVerified && !isGoogleUser)) {
         setUser(null);
         setEmailVerified(false);
         setProjects([]);
