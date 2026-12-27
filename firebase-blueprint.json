@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile, plan status, and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9_]+$" },
+        "profession": { "type": "string", "maxLength": 80 },
+        "referralSource": { "type": "string", "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "organization": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "plan": { "type": "string", "enum": ["free", "premium"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "onboardingComplete": { "type": "boolean" },
+        "setupDismissed": { "type": "boolean" },
+        "themeMode": { "type": "string", "enum": ["light", "dark"] },
+        "dashboardPalette": { "type": "string", "enum": ["sage", "pastel", "ocean", "mono"] },
+        "defaultCurrency": { "type": "string", "maxLength": 8 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "plan", "onboardingComplete"]
+    },
+    "WorkbookProject": {
+      "title": "Workbook Project",
+      "description": "Saved multi-tab spreadsheet project owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "filename": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "starred": { "type": "boolean" },
+        "sheetCount": { "type": "number" },
+        "rowCount": { "type": "number" },
+        "formulaCount": { "type": "number" },
+        "sheetsJson": { "type": "string", "maxLength": 500000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastOpenedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "filename", "sheetsJson"]
+    },
+    "DataDump": {
+      "title": "Data Dump",
+      "description": "Raw pasted CSV, TSV, receipt, or unstructured text saved for AI structuring.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "sourceType": { "type": "string", "enum": ["csv", "tsv", "json", "receipt", "text"] },
+        "rawContent": { "type": "string", "maxLength": 200000 },
+        "instruction": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["saved", "analyzed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "rawContent"]
+    },
+    "UsernameEntry": {
+      "title": "Username Lookup Entry",
+      "description": "Public directory mapping unique lowercase @username handles to display names for peer-to-peer sheet sharing.",
+      "type": "object",
+      "properties": {
+        "handle": { "type": "string", "maxLength": 32, "pattern": "^[a-z0-9_]+$" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "displayNameLower": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["handle", "uid", "displayName", "displayNameLower"]
+    },
+    "SharedSpreadsheet": {
+      "title": "Shared Spreadsheet",
+      "description": "Peer-to-peer shared workbook transfer between two users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "fromName": { "type": "string", "maxLength": 80 },
+        "fromUsername": { "type": "string", "maxLength": 32 },
+        "toUid": { "type": "string", "maxLength": 128 },
+        "toName": { "type": "string", "maxLength": 80 },
+        "toUsername": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 120 },
+        "filename": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "sheetsJson": { "type": "string", "maxLength": 500000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fromUid", "toUid", "title", "filename", "status", "sheetsJson"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and workspace preferences."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/WorkbookProject" },
+      "description": "User-owned saved Excel workbooks."
+    },
+    "/users/{userId}/dataDumps/{dumpId}": {
+      "schema": { "$ref": "#/entities/DataDump" },
+      "description": "User-owned raw data dumps."
+    },
+    "/usernames/{handle}": {
+      "schema": { "$ref": "#/entities/UsernameEntry" },
+      "description": "Unique lowercase username lookup directory for peer-to-peer sheet sharing."
+    },
+    "/sharedSpreadsheets/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedSpreadsheet" },
+      "description": "Shared spreadsheet records visible only to sender and recipient."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SheetCraft",
+  "description": "Turn plain-language prompts and messy raw data into formatted, multi-tab Excel workbooks (.xlsx and .csv) with live formulas, peer-to-peer sharing, and cloud analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

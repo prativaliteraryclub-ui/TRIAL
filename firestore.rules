@@ -1,0 +1,199 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandle(handle) {
+      return handle is string && handle.size() >= 3 && handle.size() <= 32 && handle.matches('^[a-z0-9_]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'plan', 'onboardingComplete']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'username', 'profession', 'referralSource',
+          'bio', 'organization', 'location', 'phone', 'plan', 'billingCycle',
+          'onboardingComplete', 'setupDismissed', 'themeMode', 'dashboardPalette',
+          'defaultCurrency', 'avatarDataUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.plan in ['free', 'premium'] &&
+        data.onboardingComplete is bool &&
+        (!('username' in data) || (data.username is string && data.username.size() <= 32)) &&
+        (!('profession' in data) || (data.profession is string && data.profession.size() <= 80)) &&
+        (!('referralSource' in data) || (data.referralSource is string && data.referralSource.size() <= 80)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 400)) &&
+        (!('organization' in data) || (data.organization is string && data.organization.size() <= 120)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('billingCycle' in data) || data.billingCycle in ['monthly', 'yearly']) &&
+        (!('setupDismissed' in data) || data.setupDismissed is bool) &&
+        (!('themeMode' in data) || data.themeMode in ['light', 'dark']) &&
+        (!('dashboardPalette' in data) || data.dashboardPalette in ['sage', 'pastel', 'ocean', 'mono']) &&
+        (!('defaultCurrency' in data) || (data.defaultCurrency is string && data.defaultCurrency.size() <= 8)) &&
+        (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 250000));
+    }
+
+    function isValidProject(data, userId, projectId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'filename', 'sheetsJson']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'title', 'filename', 'category', 'summary',
+          'starred', 'sheetCount', 'rowCount', 'formulaCount',
+          'sheetsJson', 'createdAt', 'updatedAt', 'lastOpenedAt'
+        ]) &&
+        data.id == projectId &&
+        data.ownerUid == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 140 &&
+        data.sheetsJson is string && data.sheetsJson.size() <= 500000 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 500)) &&
+        (!('starred' in data) || data.starred is bool) &&
+        (!('sheetCount' in data) || data.sheetCount is number) &&
+        (!('rowCount' in data) || data.rowCount is number) &&
+        (!('formulaCount' in data) || data.formulaCount is number);
+    }
+
+    function isValidDataDump(data, userId, dumpId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'rawContent']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'title', 'sourceType', 'rawContent',
+          'instruction', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == dumpId &&
+        data.ownerUid == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.rawContent is string && data.rawContent.size() <= 200000 &&
+        (!('sourceType' in data) || data.sourceType in ['csv', 'tsv', 'json', 'receipt', 'text']) &&
+        (!('instruction' in data) || (data.instruction is string && data.instruction.size() <= 1000)) &&
+        (!('status' in data) || data.status in ['saved', 'analyzed']);
+    }
+
+    function isValidUsernameEntry(data, handle) {
+      return data.keys().hasAll(['handle', 'uid', 'displayName', 'displayNameLower']) &&
+        data.keys().hasOnly(['handle', 'uid', 'displayName', 'displayNameLower', 'updatedAt']) &&
+        data.handle == handle &&
+        isValidHandle(handle) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.displayNameLower is string && data.displayNameLower.size() >= 1 && data.displayNameLower.size() <= 80;
+    }
+
+    function isValidSharedSpreadsheet(data, shareId) {
+      return data.keys().hasAll(['id', 'fromUid', 'toUid', 'title', 'filename', 'status', 'sheetsJson']) &&
+        data.keys().hasOnly([
+          'id', 'fromUid', 'fromName', 'fromUsername', 'toUid', 'toName', 'toUsername',
+          'title', 'filename', 'category', 'note', 'status', 'sheetsJson', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == shareId &&
+        data.fromUid is string && data.fromUid.size() <= 128 &&
+        data.toUid is string && data.toUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 140 &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        data.sheetsJson is string && data.sheetsJson.size() <= 500000 &&
+        (!('fromName' in data) || (data.fromName is string && data.fromName.size() <= 80)) &&
+        (!('fromUsername' in data) || (data.fromUsername is string && data.fromUsername.size() <= 32)) &&
+        (!('toName' in data) || (data.toName is string && data.toName.size() <= 80)) &&
+        (!('toUsername' in data) || (data.toUsername is string && data.toUsername.size() <= 32)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500));
+    }
+
+    // Users collection (owner-only read/write/delete; PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId) && incoming().plan == 'free';
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().plan == existing().plan;
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Saved projects subcollection
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(projectId) && isOwner(userId) && isVerified() &&
+          isValidProject(incoming(), userId, projectId);
+        allow update: if isValidId(userId) && isValidId(projectId) && isOwner(userId) && isVerified() &&
+          isValidProject(incoming(), userId, projectId) &&
+          incoming().ownerUid == existing().ownerUid;
+        allow delete: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+      }
+
+      // Raw Data Dumps subcollection
+      match /dataDumps/{dumpId} {
+        allow get: if isValidId(userId) && isValidId(dumpId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(dumpId) && isOwner(userId) && isVerified() &&
+          isValidDataDump(incoming(), userId, dumpId);
+        allow update: if isValidId(userId) && isValidId(dumpId) && isOwner(userId) && isVerified() &&
+          isValidDataDump(incoming(), userId, dumpId) &&
+          incoming().ownerUid == existing().ownerUid;
+        allow delete: if isValidId(userId) && isValidId(dumpId) && isOwner(userId);
+      }
+    }
+
+    // Unique public username directory (no PII stored here)
+    match /usernames/{handle} {
+      allow get: if isValidHandle(handle) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidHandle(handle) && isSignedIn() && isValidUsernameEntry(incoming(), handle);
+      allow update: if isValidHandle(handle) && isSignedIn() &&
+        existing().uid == request.auth.uid &&
+        isValidUsernameEntry(incoming(), handle) &&
+        incoming().uid == existing().uid;
+      allow delete: if isValidHandle(handle) && isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // Peer-to-peer shared spreadsheets (strictly sender & recipient)
+    match /sharedSpreadsheets/{shareId} {
+      allow get: if isValidId(shareId) && isSignedIn() &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isValidId(shareId) && isVerified() &&
+        isValidSharedSpreadsheet(incoming(), shareId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending';
+      allow update: if isValidId(shareId) && isSignedIn() &&
+        isValidSharedSpreadsheet(incoming(), shareId) &&
+        existing().toUid == request.auth.uid &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().sheetsJson == existing().sheetsJson &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(shareId) && isSignedIn() &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+  }
+}

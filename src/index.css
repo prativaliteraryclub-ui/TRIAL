@@ -1,0 +1,522 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-brand: #c65d38;
+  --color-brand-hover: #b2512f;
+  --color-brand-soft: #f2ede6;
+  --color-brand-border: #e0c9b9;
+  --color-charcoal: #302a27;
+  --color-copper: #b77958;
+}
+
+:root {
+  /* 60-30-10 Warm Editorial SaaS System */
+  --sc-bg: #faf9f6;
+  --sc-bg-subtle: #f4f1ec;
+  --sc-surface: #ffffff;
+  --sc-surface-muted: #f2ede6;
+  --sc-border: #e8e5df;
+  --sc-border-strong: #d6d1c8;
+  --sc-text: #252422;
+  --sc-text-muted: #66625d;
+  --sc-text-subtle: #77746f;
+
+  /* Primary Action = Charcoal, Brand Accent = Ore Burnt Orange */
+  --sc-primary: #302a27;
+  --sc-primary-hover: #211d1a;
+  --sc-primary-ink: #faf9f6;
+  --sc-accent: #c65d38;
+  --sc-accent-hover: #b2512f;
+  --sc-accent-copper: #b77958;
+  --sc-accent-soft: #f6ece6;
+  --sc-accent-ring: rgba(198, 93, 56, 0.22);
+  --destructive-foreground: #ffffff;
+
+  /* Restrained Semantic Tokens */
+  --cb-sky: #f2ede6;
+  --cb-sky-ink: #302a27;
+  --cb-mint: #ebf3ee;
+  --cb-mint-ink: #24573e;
+  --cb-lemon: #f8f1e4;
+  --cb-lemon-ink: #72521b;
+  --cb-coral: #f8ecea;
+  --cb-coral-ink: #8a342a;
+  --cb-accent: #302a27;
+  --cb-accent-soft: rgba(48, 42, 39, 0.08);
+  --cb-score-bg: #302a27;
+  --cb-score-ink: #faf9f6;
+}
+
+.dark {
+  --sc-bg: #171614;
+  --sc-bg-subtle: #1e1c1a;
+  --sc-surface: #22201d;
+  --sc-surface-muted: #2c2925;
+  --sc-border: #33302b;
+  --sc-border-strong: #46423c;
+  --sc-text: #f3f0ea;
+  --sc-text-muted: #b2aba2;
+  --sc-text-subtle: #8f887f;
+
+  --sc-primary: #f3f0ea;
+  --sc-primary-hover: #e5e0d7;
+  --sc-primary-ink: #171614;
+  --sc-accent: #d4724f;
+  --sc-accent-hover: #df8260;
+  --sc-accent-copper: #c89171;
+  --sc-accent-soft: rgba(198, 93, 56, 0.16);
+  --sc-accent-ring: rgba(212, 114, 79, 0.3);
+
+  --cb-sky: rgba(255, 255, 255, 0.06);
+  --cb-sky-ink: #e9e4dc;
+  --cb-mint: rgba(65, 148, 108, 0.14);
+  --cb-mint-ink: #9ad1b4;
+  --cb-lemon: rgba(217, 166, 76, 0.14);
+  --cb-lemon-ink: #ebd09c;
+  --cb-coral: rgba(198, 93, 56, 0.15);
+  --cb-coral-ink: #e8a48c;
+  --cb-accent: #d4724f;
+  --cb-accent-soft: rgba(212, 114, 79, 0.16);
+  --cb-score-bg: #11100e;
+  --cb-score-ink: #f3f0ea;
+}
+
+html {
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+  background-color: var(--sc-bg);
+  color: var(--sc-text);
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  background-color: var(--sc-bg);
+  color: var(--sc-text);
+  overflow-x: clip;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Typography Hierarchy — Plus Jakarta Sans */
+.sc-font-heading {
+  font-family: var(--font-heading);
+}
+.sc-font-serif {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.sc-type-display {
+  font-size: clamp(2rem, 3.2vw, 2.625rem); /* 32px phone -> 42px desktop */
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.sc-type-heading {
+  font-size: clamp(1.5rem, 2.4vw, 2rem); /* 24px phone -> 32px desktop */
+  line-height: 1.22;
+  letter-spacing: -0.025em;
+}
+.sc-type-title {
+  font-size: clamp(1.125rem, 1.8vw, 1.5rem); /* 18px phone -> 24px desktop */
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.sc-type-body {
+  font-size: 0.9375rem; /* 15px (within 14-16px scale) */
+  line-height: 1.58;
+}
+.sc-type-caption {
+  font-size: 0.78125rem; /* 12.5px (within 12-13px scale) */
+  line-height: 1.45;
+}
+
+/* Dedicated phone-first scaling adjustments */
+@media (max-width: 640px) {
+  body {
+    font-size: 14px;
+    line-height: 1.52;
+  }
+  .sc-type-body {
+    font-size: 0.875rem; /* 14px on phones for clean breathing room */
+    line-height: 1.55;
+  }
+  .sc-type-caption {
+    font-size: 0.75rem; /* 12px on phones */
+    line-height: 1.4;
+  }
+}
+
+/* Clean Surface Helpers (no blobs, no gradients, no glassmorphism) */
+.sc-card {
+  background-color: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+}
+
+.sc-hero-mesh,
+.sc-halftone,
+.sc-dither,
+.sc-scrim,
+.cb-mesh {
+  background: transparent;
+  background-image: none;
+}
+
+.sc-chromatic {
+  text-shadow: none;
+}
+
+.sc-squircle {
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(37, 36, 34, 0.04);
+}
+.dark .sc-squircle {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Clean Charcoal Primary Button (no glow/rim gimmicks) */
+.sc-rim-btn {
+  background-color: var(--sc-primary);
+  color: var(--sc-primary-ink);
+  border: 1px solid var(--sc-primary);
+  box-shadow: 0 1px 2px rgba(37, 36, 34, 0.08);
+  transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
+}
+.sc-rim-btn:hover {
+  background-color: var(--sc-primary-hover);
+}
+.sc-rim-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+/* Clean Secondary Neutral Button */
+.sc-keycap {
+  background-color: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  color: var(--sc-text);
+  box-shadow: 0 1px 2px rgba(37, 36, 34, 0.03);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.sc-keycap:hover {
+  background-color: var(--sc-bg-subtle);
+  border-color: var(--sc-border-strong);
+}
+
+.sc-duotone-chip {
+  background-color: var(--sc-surface-muted);
+  border: 1px solid var(--sc-border);
+}
+
+.sc-bend-zoom {
+  transition: none;
+}
+
+/* Hatched inactive bars */
+.cb-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    rgba(119, 116, 111, 0.14) 4px,
+    rgba(119, 116, 111, 0.14) 6px
+  );
+}
+
+/* Subtle custom scrollbars for spreadsheet grids */
+.sc-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.sc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sc-scroll::-webkit-scrollbar-thumb {
+  background: rgba(119, 116, 111, 0.28);
+  border-radius: 999px;
+}
+.sc-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(119, 116, 111, 0.45);
+}
+
+/* Functional Loading Indicators Only */
+@keyframes scDotPulse {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes oreRibbonPulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+.ore-ribbon-pulse {
+  animation: oreRibbonPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes oreReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ore-reveal {
+  animation: oreReveal 260ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ore-reveal {
+    animation: none;
+  }
+}
+
+/* GradientButton custom properties & transitions */
+@layer base {
+  @property --pos-x {
+    syntax: '<percentage>';
+    initial-value: 11.14%;
+    inherits: false;
+  }
+
+  @property --pos-y {
+    syntax: '<percentage>';
+    initial-value: 140%;
+    inherits: false;
+  }
+
+  @property --spread-x {
+    syntax: '<percentage>';
+    initial-value: 150%;
+    inherits: false;
+  }
+
+  @property --spread-y {
+    syntax: '<percentage>';
+    initial-value: 180.06%;
+    inherits: false;
+  }
+
+  @property --color-1 {
+    syntax: '<color>';
+    initial-value: #000;
+    inherits: false;
+  }
+
+  @property --color-2 {
+    syntax: '<color>';
+    initial-value: #08012c;
+    inherits: false;
+  }
+
+  @property --color-3 {
+    syntax: '<color>';
+    initial-value: #4e1e40;
+    inherits: false;
+  }
+
+  @property --color-4 {
+    syntax: '<color>';
+    initial-value: #70464e;
+    inherits: false;
+  }
+
+  @property --color-5 {
+    syntax: '<color>';
+    initial-value: #88394c;
+    inherits: false;
+  }
+
+  @property --border-angle {
+    syntax: '<angle>';
+    initial-value: 20deg;
+    inherits: true;
+  }
+
+  @property --border-color-1 {
+    syntax: '<color>';
+    initial-value: hsla(340, 75%, 60%, 0.2);
+    inherits: true;
+  }
+
+  @property --border-color-2 {
+    syntax: '<color>';
+    initial-value: hsla(340, 75%, 40%, 0.75);
+    inherits: true;
+  }
+
+  @property --stop-1 {
+    syntax: '<percentage>';
+    initial-value: 37.35%;
+    inherits: false;
+  }
+
+  @property --stop-2 {
+    syntax: '<percentage>';
+    initial-value: 61.36%;
+    inherits: false;
+  }
+
+  @property --stop-3 {
+    syntax: '<percentage>';
+    initial-value: 78.42%;
+    inherits: false;
+  }
+
+  @property --stop-4 {
+    syntax: '<percentage>';
+    initial-value: 89.52%;
+    inherits: false;
+  }
+
+  @property --stop-5 {
+    syntax: '<percentage>';
+    initial-value: 100%;
+    inherits: false;
+  }
+}
+
+@layer components {
+  .gradient-button {
+    @apply relative appearance-none cursor-pointer;
+    background: radial-gradient(
+      var(--spread-x) var(--spread-y) at var(--pos-x) var(--pos-y),
+      var(--color-1) var(--stop-1),
+      var(--color-2) var(--stop-2),
+      var(--color-3) var(--stop-3),
+      var(--color-4) var(--stop-4),
+      var(--color-5) var(--stop-5)
+    );
+    transition:
+      --pos-x 0.5s,
+      --pos-y 0.5s,
+      --spread-x 0.5s,
+      --spread-y 0.5s,
+      --color-1 0.5s,
+      --color-2 0.5s,
+      --color-3 0.5s,
+      --color-4 0.5s,
+      --color-5 0.5s,
+      --border-angle 0.5s,
+      --border-color-1 0.5s,
+      --border-color-2 0.5s,
+      --stop-1 0.5s,
+      --stop-2 0.5s,
+      --stop-3 0.5s,
+      --stop-4 0.5s,
+      --stop-5 0.5s;
+  }
+
+  .gradient-button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      var(--border-angle),
+      var(--border-color-1),
+      var(--border-color-2)
+    );
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .gradient-button:hover {
+    --pos-x: 0%;
+    --pos-y: 91.51%;
+    --spread-x: 120.24%;
+    --spread-y: 103.18%;
+    --color-1: #c96287;
+    --color-2: #c66c64;
+    --color-3: #cc7d23;
+    --color-4: #37140a;
+    --color-5: #000;
+    --border-angle: 190deg;
+    --border-color-1: hsla(340, 78%, 90%, 0.1);
+    --border-color-2: hsla(340, 75%, 90%, 0.6);
+    --stop-1: 0%;
+    --stop-2: 8.8%;
+    --stop-3: 21.44%;
+    --stop-4: 71.34%;
+    --stop-5: 85.76%;
+  }
+
+  .gradient-button-variant {
+    --color-1: #000022;
+    --color-2: #1f3f6d;
+    --color-3: #469396;
+    --color-4: #f1ffa5;
+    --border-angle: 200deg;
+    --border-color-1: hsla(320, 75%, 90%, 0.6);
+    --border-color-2: hsla(320, 50%, 90%, 0.15);
+  }
+
+  .gradient-button-variant:hover {
+    --pos-x: 0%;
+    --pos-y: 95.51%;
+    --spread-x: 110.24%;
+    --spread-y: 110.2%;
+    --color-1: #000020;
+    --color-2: #f1ffa5;
+    --color-3: #469396;
+    --color-4: #1f3f6d;
+    --color-5: #000;
+    --stop-1: 0%;
+    --stop-2: 10%;
+    --stop-3: 35.44%;
+    --stop-4: 71.34%;
+    --stop-5: 90.76%;
+    --border-angle: 210deg;
+    --border-color-1: hsla(320, 75%, 90%, 0.2);
+    --border-color-2: hsla(320, 50%, 90%, 0.75);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
