@@ -6,26 +6,51 @@ import { RobotMascot, type MascotMood } from '../components/ui/RobotMascot';
 import { ModernLoginSignup } from '../components/ui/modern-login-signup';
 import { PricingSection, type PricingPlan } from '../components/ui/pricing';
 import type { BillingCycle, PlanTier, ThemeMode, UserProfile } from '../types/sheetcraft';
+import type { ConfirmationResult } from 'firebase/auth';
 import {
   EmailNotVerifiedError,
   claimUsername,
+  clearPhoneRecaptcha,
+  confirmPhoneOtp,
   findAvailableHandle,
   getUserPlanFromCloud,
   normalizeHandle,
   saveUserProfile,
+  sendPhoneOtp,
   signInEmailUser,
   signInWithGoogleUser,
   signUpEmailUser,
 } from '../lib/firebase';
+import {
+  detectDefaultCountry,
+  formatDisplayInternational,
+  formatNationalPhone,
+  toE164Phone,
+  type CountryDialOption,
+} from '../lib/phoneFormat';
 
-function buildAuthOnlyProfile(fbUser: { uid: string; email: string | null; displayName: string | null }, fallbackEmail = ''): UserProfile {
+const RECAPTCHA_CONTAINER_ID = 'sc-recaptcha-container';
+
+function buildAuthOnlyProfile(
+  fbUser: { uid: string; email: string | null; displayName: string | null; phoneNumber?: string | null },
+  fallbackEmail = ''
+): UserProfile {
   const resolvedEmail = fbUser.email || fallbackEmail.trim();
-  const emailPrefix = resolvedEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '') || 'user';
+  const phoneLabel = fbUser.phoneNumber || '';
+  const phoneDigits = phoneLabel.replace(/\D/g, '');
+  const emailPrefix = resolvedEmail
+    ? resolvedEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '') || 'user'
+    : phoneLabel || 'user';
+  const username = resolvedEmail
+    ? normalizeHandle(emailPrefix) || 'user'
+    : phoneDigits
+    ? normalizeHandle(`user_${phoneDigits.slice(-6)}`) || 'user'
+    : 'user';
   return {
     uid: fbUser.uid,
-    email: resolvedEmail,
+    email: resolvedEmail || phoneLabel,
     displayName: fbUser.displayName?.trim() || emailPrefix,
-    username: normalizeHandle(emailPrefix) || 'user',
+    username,
     plan: 'free',
     onboardingComplete: true,
   };
@@ -109,6 +134,7 @@ export function AuthPage({
   onToast,
 }: AuthPageProps) {
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
+  const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
   const [step, setStep] = useState<AuthStep>(
     existingUser && !existingUser.onboardingComplete ? 'profile' : 'credentials'
   );
@@ -125,6 +151,15 @@ export function AuthPage({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Phone sign-in fields
+  const [phoneCountry, setPhoneCountry] = useState<CountryDialOption>(() => detectDefaultCountry());
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneConfirmation, setPhoneConfirmation] = useState<ConfirmationResult | null>(null);
+  const [phoneSentTo, setPhoneSentTo] = useState<string | null>(null);
+  const [phoneCode, setPhoneCode] = useState('');
+  const [phoneLoading, setPhoneLoading] = useState(false);
+  const [phoneCooldown, setPhoneCooldown] = useState(0);
 
   // Profile onboarding fields (required after first verified login / signup)
   const [handle, setHandle] = useState(existingUser?.username || '');
@@ -143,6 +178,20 @@ export function AuthPage({
   useEffect(() => {
     setMode(initialMode);
   }, [initialMode]);
+
+  useEffect(() => {
+    if (phoneCooldown <= 0) return;
+    const t = window.setInterval(() => {
+      setPhoneCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [phoneCooldown]);
+
+  useEffect(() => {
+    return () => {
+      clearPhoneRecaptcha();
+    };
+  }, []);
 
   useEffect(() => {
     if (existingUser && !existingUser.onboardingComplete) {
@@ -438,6 +487,107 @@ export function AuthPage({
     }
   };
 
+  const handleSendPhoneCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setError(null);
+
+    const e164 = toE164Phone(phoneNumber, phoneCountry);
+    if (!e164) {
+      setError(
+        `Please enter a valid ${phoneCountry.name} phone number (${phoneCountry.minDigits === phoneCountry.maxDigits ? `${phoneCountry.minDigits} digits` : `${phoneCountry.minDigits}–${phoneCountry.maxDigits} digits`}).`
+      );
+      setMood('error');
+      return;
+    }
+
+    setPhoneLoading(true);
+    try {
+      const confirmation = await sendPhoneOtp(e164, RECAPTCHA_CONTAINER_ID);
+      const display = formatDisplayInternational(phoneNumber, phoneCountry);
+      setPhoneConfirmation(confirmation);
+      setPhoneSentTo(display);
+      setPhoneCode('');
+      setPhoneCooldown(30);
+      setMood('success');
+      onToast('success', 'Verification code sent', `Check your SMS at ${display}.`);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      const raw = err instanceof Error ? err.message : 'Could not send verification SMS.';
+      console.error('Phone auth send error:', code || raw, err);
+      if (raw.includes('SMS unable to be sent until this region enabled')) {
+        setError(
+          `SMS to ${phoneCountry.name} (${phoneCountry.dialCode}) is not enabled yet in Firebase Console (gen-lang-client-0724052206 → Authentication → Settings → SMS region policy).`
+        );
+      } else if (code === 'auth/operation-not-allowed' || raw.includes('auth/operation-not-allowed')) {
+        setError(
+          'Phone sign-in is disabled in Firebase Console (gen-lang-client-0724052206 → Authentication → Sign-in method → Phone → Enable).'
+        );
+      } else if (code === 'auth/invalid-phone-number' || raw.includes('auth/invalid-phone-number')) {
+        setError('Please enter a valid phone number for the selected country.');
+      } else if (code === 'auth/too-many-requests' || raw.includes('auth/too-many-requests')) {
+        setError('Too many SMS attempts. Please wait a moment and try again.');
+      } else if (code === 'auth/quota-exceeded' || raw.includes('auth/quota-exceeded')) {
+        setError('SMS quota exceeded for this Firebase project. Try again later or add a test phone number in Firebase Console.');
+      } else if (code === 'auth/billing-not-enabled' || raw.includes('auth/billing-not-enabled')) {
+        setError('Firebase real SMS requires the Blaze plan (or use test phone numbers under Firebase Console → Authentication → Sign-in method → Phone).');
+      } else if (code === 'auth/captcha-check-failed' || raw.includes('auth/captcha-check-failed')) {
+        setError('Security check failed. Reload the page or open the app in its own tab and try again.');
+      } else if (code === 'auth/unauthorized-domain' || raw.includes('auth/unauthorized-domain')) {
+        setError(`This domain (${window.location.hostname}) is not allowed in Firebase Console → Authentication → Settings → Authorized domains.`);
+      } else if (code === 'auth/network-request-failed' || raw.includes('auth/network-request-failed')) {
+        setError('Network error sending SMS. Check your connection or disable blockers and try again.');
+      } else if (code === 'auth/internal-error' || raw.includes('auth/internal-error')) {
+        setError('Phone verification hit an internal browser error. Try opening the app in a new tab and allow cookies.');
+      } else {
+        setError(`Could not send SMS (${code || 'error'}). ${raw}`);
+      }
+      setMood('error');
+    } finally {
+      setPhoneLoading(false);
+    }
+  };
+
+  const handleVerifyPhoneCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!phoneConfirmation) {
+      setError('Please request a verification code first.');
+      setMood('error');
+      return;
+    }
+    const cleanCode = phoneCode.replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length < 6) {
+      setError('Please enter the 6-digit code from your SMS message.');
+      setMood('error');
+      return;
+    }
+
+    setPhoneLoading(true);
+    try {
+      const user = await confirmPhoneOtp(phoneConfirmation, cleanCode);
+      const profile = buildAuthOnlyProfile(user);
+      setMood('success');
+      onToast('success', 'Signed in', 'Phone verified successfully.');
+      onAuthComplete(profile);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      const raw = err instanceof Error ? err.message : 'Verification failed.';
+      console.error('Phone auth verify error:', code || raw, err);
+      if (code === 'auth/invalid-verification-code' || raw.includes('auth/invalid-verification-code')) {
+        setError('Incorrect verification code. Please check your SMS and try again.');
+      } else if (code === 'auth/code-expired' || raw.includes('auth/code-expired')) {
+        setError('This verification code has expired. Tap Resend code to get a new one.');
+      } else if (code === 'auth/too-many-requests' || raw.includes('auth/too-many-requests')) {
+        setError('Too many attempts. Please wait a moment and try again.');
+      } else {
+        setError(`Verification failed (${code || 'error'}). Please check the code and try again.`);
+      }
+      setMood('error');
+    } finally {
+      setPhoneLoading(false);
+    }
+  };
+
   if (step === 'credentials') {
     return (
       <ModernLoginSignup
@@ -446,6 +596,18 @@ export function AuthPage({
           setMode(nextMode);
           setError(null);
           setMood('idle');
+        }}
+        authMethod={authMethod}
+        onAuthMethodChange={(nextMethod) => {
+          setAuthMethod(nextMethod);
+          setError(null);
+          setMood('idle');
+          if (nextMethod !== 'phone') {
+            clearPhoneRecaptcha();
+            setPhoneSentTo(null);
+            setPhoneConfirmation(null);
+            setPhoneCode('');
+          }
         }}
         name={name}
         email={email}
@@ -468,6 +630,37 @@ export function AuthPage({
         onSubmit={handleSubmitCredentials}
         onGoogleSignIn={handleGoogleSignIn}
         googleLoading={googleLoading}
+        phoneCountry={phoneCountry}
+        onPhoneCountryChange={(nextCountry) => {
+          setPhoneCountry(nextCountry);
+          setPhoneNumber((prev) => formatNationalPhone(prev, nextCountry));
+          setError(null);
+        }}
+        phoneNumber={phoneNumber}
+        onPhoneNumberChange={(val) => {
+          const formatted = formatNationalPhone(val, phoneCountry);
+          setPhoneNumber(formatted);
+          updateLookFromText(formatted);
+          if (error) setError(null);
+        }}
+        phoneSentTo={phoneSentTo}
+        phoneCode={phoneCode}
+        onPhoneCodeChange={(val) => {
+          setPhoneCode(val.replace(/\D/g, '').slice(0, 6));
+          if (error) setError(null);
+        }}
+        phoneLoading={phoneLoading}
+        phoneCooldown={phoneCooldown}
+        onSendPhoneCode={handleSendPhoneCode}
+        onVerifyPhoneCode={handleVerifyPhoneCode}
+        onChangePhoneNumber={() => {
+          clearPhoneRecaptcha();
+          setPhoneSentTo(null);
+          setPhoneConfirmation(null);
+          setPhoneCode('');
+          setError(null);
+          setMood('idle');
+        }}
         loading={loading}
         error={error}
         mood={mood}
@@ -477,6 +670,7 @@ export function AuthPage({
         verificationEmail={verificationEmail}
         onBackToLogin={() => {
           setVerificationEmail(null);
+          setAuthMethod('email');
           setMode('signin');
           setError(null);
           setMood('idle');

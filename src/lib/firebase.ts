@@ -4,10 +4,13 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithPhoneNumber,
+  RecaptchaVerifier,
   GoogleAuthProvider,
   signOut,
   sendEmailVerification,
   deleteUser,
+  type ConfirmationResult,
   type User,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -64,6 +67,55 @@ export async function signInWithGoogleUser(): Promise<User> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, provider);
+  return cred.user;
+}
+
+let activeRecaptcha: RecaptchaVerifier | null = null;
+let activeRecaptchaContainerId: string | null = null;
+
+export function clearPhoneRecaptcha(): void {
+  if (activeRecaptcha) {
+    try {
+      activeRecaptcha.clear();
+    } catch {
+      // ignore teardown errors
+    }
+    activeRecaptcha = null;
+  }
+  if (activeRecaptchaContainerId && typeof document !== 'undefined') {
+    const el = document.getElementById(activeRecaptchaContainerId);
+    if (el) el.innerHTML = '';
+    activeRecaptchaContainerId = null;
+  }
+}
+
+export async function sendPhoneOtp(e164Phone: string, containerId: string): Promise<ConfirmationResult> {
+  clearPhoneRecaptcha();
+  const container = document.getElementById(containerId);
+  if (!container) {
+    throw new Error('Verification container is not ready. Please try again.');
+  }
+  activeRecaptchaContainerId = containerId;
+  const verifier = new RecaptchaVerifier(auth, containerId, {
+    size: 'invisible',
+  });
+  activeRecaptcha = verifier;
+  try {
+    await verifier.render();
+    return await signInWithPhoneNumber(auth, e164Phone, verifier);
+  } catch (err) {
+    clearPhoneRecaptcha();
+    throw err;
+  }
+}
+
+export async function confirmPhoneOtp(confirmation: ConfirmationResult, rawCode: string): Promise<User> {
+  const code = rawCode.replace(/\D/g, '').slice(0, 6);
+  if (code.length < 6) {
+    throw new Error('Please enter the 6-digit verification code.');
+  }
+  const cred = await confirmation.confirm(code);
+  clearPhoneRecaptcha();
   return cred.user;
 }
 

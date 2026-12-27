@@ -225,7 +225,8 @@ export default function App() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       const isGoogleUser = Boolean(fbUser?.providerData.some((p) => p.providerId === 'google.com'));
-      if (!fbUser || (!fbUser.emailVerified && !isGoogleUser)) {
+      const isPhoneUser = Boolean(fbUser?.providerData.some((p) => p.providerId === 'phone'));
+      if (!fbUser || (!fbUser.emailVerified && !isGoogleUser && !isPhoneUser)) {
         setUser(null);
         setEmailVerified(false);
         setProjects([]);
@@ -237,12 +238,21 @@ export default function App() {
       }
 
       const resolvedEmail = fbUser.email || '';
-      const emailPrefix = resolvedEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '') || 'user';
+      const phoneLabel = fbUser.phoneNumber || '';
+      const phoneDigits = phoneLabel.replace(/\D/g, '');
+      const emailPrefix = resolvedEmail
+        ? resolvedEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '') || 'user'
+        : phoneLabel || 'user';
+      const resolvedHandle = resolvedEmail
+        ? normalizeHandle(emailPrefix) || 'user'
+        : phoneDigits
+        ? normalizeHandle(`user_${phoneDigits.slice(-6)}`) || 'user'
+        : 'user';
       const resolved: UserProfile = {
         uid: fbUser.uid,
-        email: resolvedEmail,
+        email: resolvedEmail || phoneLabel,
         displayName: fbUser.displayName?.trim() || emailPrefix,
-        username: normalizeHandle(emailPrefix) || 'user',
+        username: resolvedHandle,
         plan: 'free',
         onboardingComplete: true,
         themeMode: theme,

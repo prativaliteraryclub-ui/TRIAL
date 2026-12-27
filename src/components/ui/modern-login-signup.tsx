@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowLeft,
   ArrowRight,
   BarChart3,
+  ChevronDown,
   Cloud,
   Eye,
   EyeOff,
@@ -10,6 +12,8 @@ import {
   Mail,
   MailCheck,
   Moon,
+  Search,
+  Smartphone,
   Sun,
   User as UserIcon,
   Zap,
@@ -18,6 +22,11 @@ import { SheetCraftLogo } from './Logo';
 import { RobotMascot, type MascotMood } from './RobotMascot';
 import { SlideTabs, type SlideTabItem } from './slide-tabs';
 import type { ThemeMode } from '../../types/sheetcraft';
+import {
+  COUNTRY_DIAL_OPTIONS,
+  formatDisplayInternational,
+  type CountryDialOption,
+} from '../../lib/phoneFormat';
 
 const HEADER_NAV_ITEMS: SlideTabItem[] = [
   { id: 'home', label: 'Home' },
@@ -269,6 +278,8 @@ function InteractiveMiniSpreadsheet() {
 interface ModernLoginSignupProps {
   mode: 'signin' | 'signup';
   onModeChange: (mode: 'signin' | 'signup') => void;
+  authMethod: 'email' | 'phone';
+  onAuthMethodChange: (method: 'email' | 'phone') => void;
   name: string;
   email: string;
   password: string;
@@ -284,6 +295,19 @@ interface ModernLoginSignupProps {
   onSubmit: (e: React.FormEvent) => void;
   onGoogleSignIn: () => void;
   googleLoading: boolean;
+  // Phone auth props
+  phoneCountry: CountryDialOption;
+  onPhoneCountryChange: (country: CountryDialOption) => void;
+  phoneNumber: string;
+  onPhoneNumberChange: (val: string) => void;
+  phoneSentTo: string | null;
+  phoneCode: string;
+  onPhoneCodeChange: (val: string) => void;
+  phoneLoading: boolean;
+  phoneCooldown: number;
+  onSendPhoneCode: (e?: React.FormEvent) => void;
+  onVerifyPhoneCode: (e: React.FormEvent) => void;
+  onChangePhoneNumber: () => void;
   loading: boolean;
   error: string | null;
   mood: MascotMood;
@@ -303,6 +327,8 @@ interface ModernLoginSignupProps {
 export function ModernLoginSignup({
   mode,
   onModeChange,
+  authMethod,
+  onAuthMethodChange,
   name,
   email,
   password,
@@ -318,6 +344,18 @@ export function ModernLoginSignup({
   onSubmit,
   onGoogleSignIn,
   googleLoading,
+  phoneCountry,
+  onPhoneCountryChange,
+  phoneNumber,
+  onPhoneNumberChange,
+  phoneSentTo,
+  phoneCode,
+  onPhoneCodeChange,
+  phoneLoading,
+  phoneCooldown,
+  onSendPhoneCode,
+  onVerifyPhoneCode,
+  onChangePhoneNumber,
   loading,
   error,
   mood,
@@ -334,6 +372,43 @@ export function ModernLoginSignup({
   onOpenPrivacy,
 }: ModernLoginSignupProps) {
   const isSignup = mode === 'signup';
+  const [countryMenuOpen, setCountryMenuOpen] = useState(false);
+  const [countryQuery, setCountryQuery] = useState('');
+  const countryMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!countryMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (countryMenuRef.current && !countryMenuRef.current.contains(e.target as Node)) {
+        setCountryMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCountryMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [countryMenuOpen]);
+
+  const filteredCountries = useMemo(() => {
+    const q = countryQuery.trim().toLowerCase();
+    if (!q) return COUNTRY_DIAL_OPTIONS;
+    return COUNTRY_DIAL_OPTIONS.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.dialCode.includes(q) ||
+        c.iso.toLowerCase().includes(q)
+    );
+  }, [countryQuery]);
+
+  const formattedPreview = useMemo(
+    () => formatDisplayInternational(phoneNumber, phoneCountry),
+    [phoneNumber, phoneCountry]
+  );
 
   const handleHeaderNav = (sectionId: string) => {
     if (onNavigateSection) {
@@ -536,162 +611,422 @@ export function ModernLoginSignup({
                 >
                   <div className="text-center mb-6">
                     <h2 className="sc-type-title font-bold text-[#302A27] dark:text-white">
-                      {isSignup ? 'Sign Up' : 'Log In'}
+                      {authMethod === 'phone'
+                        ? phoneSentTo
+                          ? 'Verify Code'
+                          : 'Phone Sign In'
+                        : isSignup
+                        ? 'Sign Up'
+                        : 'Log In'}
                     </h2>
                     <p className="mt-1 sc-type-caption text-[#667085] dark:text-[var(--sc-text-muted)]">
-                      {isSignup
+                      {authMethod === 'phone'
+                        ? phoneSentTo
+                          ? `Enter the 6-digit SMS code sent to ${phoneSentTo}`
+                          : 'Pick your country and we’ll format your number automatically'
+                        : isSignup
                         ? 'Get started with SheetCraft today'
                         : 'Log in to access your spreadsheets'}
                     </p>
                   </div>
 
-                  <form onSubmit={onSubmit} className="flex flex-col gap-3">
-                    {isSignup && (
-                      <div className="relative">
-                        <UserIcon className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={name}
-                          onChange={(e) => onNameChange(e.target.value)}
-                          onFocus={() => onMoodChange('tracking')}
-                          onBlur={() => onMoodChange('idle')}
-                          placeholder="Full Name"
-                          aria-label="Full Name"
-                          autoComplete="name"
-                          className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
-                        />
-                      </div>
-                    )}
+                  {authMethod === 'phone' ? (
+                    <div className="flex flex-col gap-3">
+                      {!phoneSentTo ? (
+                        <form onSubmit={onSendPhoneCode} className="flex flex-col gap-3">
+                          <div className="relative" ref={countryMenuRef}>
+                            <label
+                              htmlFor="sc-country-picker"
+                              className="block mb-1 sc-type-caption font-medium text-[#667085] dark:text-[var(--sc-text-muted)]"
+                            >
+                              Country / Region
+                            </label>
+                            <button
+                              id="sc-country-picker"
+                              type="button"
+                              onClick={() => {
+                                setCountryMenuOpen((prev) => !prev);
+                                setCountryQuery('');
+                              }}
+                              aria-expanded={countryMenuOpen}
+                              aria-haspopup="listbox"
+                              className="w-full h-11 px-3.5 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] text-[#302A27] dark:text-white sc-type-caption flex items-center justify-between gap-2 hover:border-[#302A27]/40 focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2 min-w-0 truncate">
+                                <span className="text-[16px] leading-none" aria-hidden="true">
+                                  {phoneCountry.flag}
+                                </span>
+                                <span className="font-medium truncate">{phoneCountry.name}</span>
+                                <span className="text-[#667085] dark:text-[var(--sc-text-muted)] font-mono shrink-0">
+                                  {phoneCountry.dialCode}
+                                </span>
+                              </span>
+                              <ChevronDown
+                                className={`w-4 h-4 text-[#667085] shrink-0 transition-transform ${
+                                  countryMenuOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
 
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => onEmailChange(e.target.value)}
-                        onFocus={() => onMoodChange('tracking')}
-                        onBlur={() => onMoodChange('idle')}
-                        placeholder="Email Address"
-                        aria-label="Email Address"
-                        autoComplete="email"
-                        className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
-                      />
-                    </div>
+                            {countryMenuOpen && (
+                              <div
+                                role="listbox"
+                                aria-label="Select country"
+                                className="absolute left-0 right-0 mt-1.5 z-40 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-surface)] shadow-xl overflow-hidden"
+                              >
+                                <div className="p-2 border-b border-[#E8E5DF] dark:border-[var(--sc-border)] relative">
+                                  <Search className="w-3.5 h-3.5 text-[#667085] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                  <input
+                                    type="text"
+                                    value={countryQuery}
+                                    onChange={(e) => setCountryQuery(e.target.value)}
+                                    placeholder="Search country or +code..."
+                                    aria-label="Search country"
+                                    autoFocus
+                                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-[#FAF9F6] dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27]"
+                                  />
+                                </div>
+                                <div className="max-h-52 overflow-y-auto sc-scroll py-1">
+                                  {filteredCountries.length === 0 ? (
+                                    <p className="px-3 py-3 text-center sc-type-caption text-[#667085]">
+                                      No countries match "{countryQuery}"
+                                    </p>
+                                  ) : (
+                                    filteredCountries.map((country) => {
+                                      const selected = country.iso === phoneCountry.iso;
+                                      return (
+                                        <button
+                                          key={country.iso}
+                                          type="button"
+                                          role="option"
+                                          aria-selected={selected}
+                                          onClick={() => {
+                                            onPhoneCountryChange(country);
+                                            setCountryMenuOpen(false);
+                                            setCountryQuery('');
+                                          }}
+                                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left sc-type-caption transition-colors cursor-pointer ${
+                                            selected
+                                              ? 'bg-[#F2EDE6] dark:bg-white/10 text-[#302A27] dark:text-white font-semibold'
+                                              : 'text-[#302A27] dark:text-white hover:bg-[#F9FAFB] dark:hover:bg-white/5'
+                                          }`}
+                                        >
+                                          <span className="flex items-center gap-2 min-w-0 truncate">
+                                            <span className="text-[15px] leading-none" aria-hidden="true">
+                                              {country.flag}
+                                            </span>
+                                            <span className="truncate">{country.name}</span>
+                                          </span>
+                                          <span className="font-mono text-[#667085] dark:text-[var(--sc-text-muted)] shrink-0">
+                                            {country.dialCode}
+                                          </span>
+                                        </button>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
 
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => {
-                          onPasswordChange(e.target.value);
-                          onMoodChange('privacy');
-                        }}
-                        onFocus={() => onMoodChange('privacy')}
-                        onBlur={() => onMoodChange('idle')}
-                        placeholder="Password"
-                        aria-label="Password"
-                        autoComplete={isSignup ? 'new-password' : 'current-password'}
-                        className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
-                      />
+                          <div>
+                            <label
+                              htmlFor="sc-phone-input"
+                              className="block mb-1 sc-type-caption font-medium text-[#667085] dark:text-[var(--sc-text-muted)]"
+                            >
+                              Phone Number
+                            </label>
+                            <div className="flex items-stretch rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] focus-within:border-[#302A27] dark:focus-within:border-[#B77958] focus-within:ring-2 focus-within:ring-[#302A27]/12 transition-colors overflow-hidden">
+                              <span className="px-3 flex items-center gap-1.5 bg-[#FAF9F6] dark:bg-[var(--sc-bg-subtle)] border-r border-[#E8E5DF] dark:border-[var(--sc-border)] font-mono sc-type-caption font-medium text-[#302A27] dark:text-white shrink-0">
+                                {phoneCountry.dialCode}
+                              </span>
+                              <input
+                                id="sc-phone-input"
+                                type="tel"
+                                inputMode="tel"
+                                value={phoneNumber}
+                                onChange={(e) => onPhoneNumberChange(e.target.value)}
+                                onFocus={() => onMoodChange('tracking')}
+                                onBlur={() => onMoodChange('idle')}
+                                placeholder={phoneCountry.placeholder}
+                                aria-label="Phone Number"
+                                autoComplete="tel-national"
+                                className="flex-1 min-w-0 h-11 px-3 bg-transparent sc-type-caption font-mono text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none"
+                              />
+                            </div>
+                            <p className="mt-1.5 text-[11px] text-[#667085] dark:text-[var(--sc-text-muted)]">
+                              Formatted as{' '}
+                              <span className="font-mono font-medium text-[#302A27] dark:text-white">
+                                {formattedPreview}
+                              </span>
+                            </p>
+                          </div>
+
+                          {error && (
+                            <div
+                              role="alert"
+                              className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 px-3 py-2 sc-type-caption text-red-700 dark:text-red-300"
+                            >
+                              {error}
+                            </div>
+                          )}
+
+                          <button
+                            type="submit"
+                            disabled={phoneLoading}
+                            className="mt-1 w-full h-11 rounded-xl bg-[var(--sc-primary)] hover:bg-[var(--sc-primary-hover)] text-[var(--sc-primary-ink)] sc-type-caption font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <span>
+                              {phoneLoading ? 'Sending SMS...' : 'Send Verification Code'}
+                            </span>
+                            {!phoneLoading && <ArrowRight className="w-4 h-4" />}
+                          </button>
+                        </form>
+                      ) : (
+                        <form onSubmit={onVerifyPhoneCode} className="flex flex-col gap-3">
+                          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF9F6] dark:bg-[var(--sc-bg)] border border-[#E8E5DF] dark:border-[var(--sc-border)]">
+                            <span className="font-mono sc-type-caption font-medium text-[#302A27] dark:text-white truncate">
+                              {phoneSentTo}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={onChangePhoneNumber}
+                              className="sc-type-caption font-semibold text-[#C65D38] hover:underline shrink-0 cursor-pointer"
+                            >
+                              Change
+                            </button>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="sc-phone-otp"
+                              className="block mb-1 sc-type-caption font-medium text-[#667085] dark:text-[var(--sc-text-muted)]"
+                            >
+                              6-digit verification code
+                            </label>
+                            <input
+                              id="sc-phone-otp"
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              maxLength={6}
+                              value={phoneCode}
+                              onChange={(e) => onPhoneCodeChange(e.target.value)}
+                              onFocus={() => onMoodChange('privacy')}
+                              onBlur={() => onMoodChange('idle')}
+                              placeholder="• • • • • •"
+                              aria-label="6-digit verification code"
+                              className="w-full h-12 px-4 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] text-center text-[18px] tracking-[0.42em] font-mono font-semibold text-[#302A27] dark:text-white placeholder:text-[#948E86] placeholder:tracking-[0.2em] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
+                            />
+                          </div>
+
+                          {error && (
+                            <div
+                              role="alert"
+                              className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 px-3 py-2 sc-type-caption text-red-700 dark:text-red-300"
+                            >
+                              {error}
+                            </div>
+                          )}
+
+                          <button
+                            type="submit"
+                            disabled={phoneLoading}
+                            className="mt-1 w-full h-11 rounded-xl bg-[var(--sc-primary)] hover:bg-[var(--sc-primary-hover)] text-[var(--sc-primary-ink)] sc-type-caption font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <span>{phoneLoading ? 'Verifying...' : 'Verify & Sign In'}</span>
+                            {!phoneLoading && <ArrowRight className="w-4 h-4" />}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={phoneLoading || phoneCooldown > 0}
+                            onClick={() => onSendPhoneCode()}
+                            className="w-full h-9 rounded-xl sc-type-caption font-medium text-[#667085] dark:text-[var(--sc-text-muted)] hover:text-[#302A27] dark:hover:text-white disabled:opacity-50 cursor-pointer"
+                          >
+                            {phoneCooldown > 0
+                              ? `Resend code in ${phoneCooldown}s`
+                              : 'Resend code'}
+                          </button>
+                        </form>
+                      )}
+
+                      {/* Invisible reCAPTCHA anchor for Firebase Phone Auth */}
+                      <div id="sc-recaptcha-container" className="hidden" aria-hidden="true" />
+
                       <button
                         type="button"
-                        onClick={onTogglePassword}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="w-8 h-8 flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#302A27] dark:hover:text-white cursor-pointer"
+                        onClick={() => onAuthMethodChange('email')}
+                        className="mt-2 inline-flex items-center justify-center gap-1.5 sc-type-caption font-medium text-[#667085] dark:text-[var(--sc-text-muted)] hover:text-[#302A27] dark:hover:text-white transition-colors cursor-pointer"
                       >
-                        {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Back to email & password</span>
                       </button>
                     </div>
+                  ) : (
+                    <>
+                      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+                        {isSignup && (
+                          <div className="relative">
+                            <UserIcon className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={name}
+                              onChange={(e) => onNameChange(e.target.value)}
+                              onFocus={() => onMoodChange('tracking')}
+                              onBlur={() => onMoodChange('idle')}
+                              placeholder="Full Name"
+                              aria-label="Full Name"
+                              autoComplete="name"
+                              className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
+                            />
+                          </div>
+                        )}
 
-                    {isSignup && (
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type={showConfirmPassword ? 'text' : 'password'}
-                          value={confirmPassword}
-                          onChange={(e) => {
-                            onConfirmPasswordChange(e.target.value);
-                            onMoodChange('privacy');
-                          }}
-                          onFocus={() => onMoodChange('privacy')}
-                          onBlur={() => onMoodChange('idle')}
-                          placeholder="Confirm Password"
-                          aria-label="Confirm Password"
-                          autoComplete="new-password"
-                          className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
-                        />
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="email"
+                            value={email}
+                            onChange={(e) => onEmailChange(e.target.value)}
+                            onFocus={() => onMoodChange('tracking')}
+                            onBlur={() => onMoodChange('idle')}
+                            placeholder="Email Address"
+                            aria-label="Email Address"
+                            autoComplete="email"
+                            className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
+                          />
+                        </div>
+
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            value={password}
+                            onChange={(e) => {
+                              onPasswordChange(e.target.value);
+                              onMoodChange('privacy');
+                            }}
+                            onFocus={() => onMoodChange('privacy')}
+                            onBlur={() => onMoodChange('idle')}
+                            placeholder="Password"
+                            aria-label="Password"
+                            autoComplete={isSignup ? 'new-password' : 'current-password'}
+                            className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
+                          />
+                          <button
+                            type="button"
+                            onClick={onTogglePassword}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="w-8 h-8 flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#302A27] dark:hover:text-white cursor-pointer"
+                          >
+                            {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                          </button>
+                        </div>
+
+                        {isSignup && (
+                          <div className="relative">
+                            <Lock className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type={showConfirmPassword ? 'text' : 'password'}
+                              value={confirmPassword}
+                              onChange={(e) => {
+                                onConfirmPasswordChange(e.target.value);
+                                onMoodChange('privacy');
+                              }}
+                              onFocus={() => onMoodChange('privacy')}
+                              onBlur={() => onMoodChange('idle')}
+                              placeholder="Confirm Password"
+                              aria-label="Confirm Password"
+                              autoComplete="new-password"
+                              className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#302A27] dark:text-white placeholder:text-[#948E86] focus:outline-none focus:border-[#302A27] dark:focus:border-[#B77958] focus:ring-2 focus:ring-[#302A27]/12 transition-colors"
+                            />
+                            <button
+                              type="button"
+                              onClick={onToggleConfirmPassword}
+                              aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                              className="w-8 h-8 flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#302A27] dark:hover:text-white cursor-pointer"
+                            >
+                              {showConfirmPassword ? (
+                                <Eye className="w-4 h-4" />
+                              ) : (
+                                <EyeOff className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+
+                        {error && (
+                          <div
+                            role="alert"
+                            className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 px-3 py-2 sc-type-caption text-red-700 dark:text-red-300"
+                          >
+                            {error}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={loading || googleLoading}
+                          className="mt-2 w-full h-11 rounded-xl bg-[var(--sc-primary)] hover:bg-[var(--sc-primary-hover)] text-[var(--sc-primary-ink)] sc-type-caption font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <span>
+                            {loading
+                              ? 'Please wait...'
+                              : isSignup
+                              ? 'Create Account'
+                              : 'Log In'}
+                          </span>
+                          {!loading && <ArrowRight className="w-4 h-4" />}
+                        </button>
+                      </form>
+
+                      {/* Minimal divider */}
+                      <div className="my-4 flex items-center gap-3">
+                        <span className="h-px flex-1 bg-[#E8E5DF] dark:bg-[var(--sc-border)]" />
+                        <span className="sc-type-caption text-[#667085] dark:text-[var(--sc-text-muted)]">
+                          or
+                        </span>
+                        <span className="h-px flex-1 bg-[#E8E5DF] dark:bg-[var(--sc-border)]" />
+                      </div>
+
+                      <div className="flex flex-col gap-2.5">
+                        {/* Continue with Google */}
                         <button
                           type="button"
-                          onClick={onToggleConfirmPassword}
-                          aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                          className="w-8 h-8 flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-[#667085] hover:text-[#302A27] dark:hover:text-white cursor-pointer"
+                          onClick={onGoogleSignIn}
+                          disabled={loading || googleLoading}
+                          className="w-full h-11 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] hover:bg-[#F9FAFB] dark:hover:bg-white/[0.04] text-[#302A27] dark:text-white sc-type-caption font-medium transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2.5 cursor-pointer"
                         >
-                          {showConfirmPassword ? (
-                            <Eye className="w-4 h-4" />
-                          ) : (
-                            <EyeOff className="w-4 h-4" />
-                          )}
+                          <GoogleMark />
+                          <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
+                        </button>
+
+                        {/* Continue with Phone */}
+                        <button
+                          type="button"
+                          onClick={() => onAuthMethodChange('phone')}
+                          disabled={loading || googleLoading}
+                          className="w-full h-11 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] hover:bg-[#F9FAFB] dark:hover:bg-white/[0.04] text-[#302A27] dark:text-white sc-type-caption font-medium transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2.5 cursor-pointer"
+                        >
+                          <Smartphone className="w-4 h-4 text-[#667085]" />
+                          <span>Continue with Phone</span>
                         </button>
                       </div>
-                    )}
 
-                    {error && (
-                      <div
-                        role="alert"
-                        className="rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 px-3 py-2 sc-type-caption text-red-700 dark:text-red-300"
-                      >
-                        {error}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={loading || googleLoading}
-                      className="mt-2 w-full h-11 rounded-xl bg-[var(--sc-primary)] hover:bg-[var(--sc-primary-hover)] text-[var(--sc-primary-ink)] sc-type-caption font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span>
-                        {loading
-                          ? 'Please wait...'
-                          : isSignup
-                          ? 'Create Account'
-                          : 'Log In'}
-                      </span>
-                      {!loading && <ArrowRight className="w-4 h-4" />}
-                    </button>
-                  </form>
-
-                  {/* Minimal divider */}
-                  <div className="my-4 flex items-center gap-3">
-                    <span className="h-px flex-1 bg-[#E8E5DF] dark:bg-[var(--sc-border)]" />
-                    <span className="sc-type-caption text-[#667085] dark:text-[var(--sc-text-muted)]">
-                      or
-                    </span>
-                    <span className="h-px flex-1 bg-[#E8E5DF] dark:bg-[var(--sc-border)]" />
-                  </div>
-
-                  {/* Continue with Google */}
-                  <button
-                    type="button"
-                    onClick={onGoogleSignIn}
-                    disabled={loading || googleLoading}
-                    className="w-full h-11 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] hover:bg-[#F9FAFB] dark:hover:bg-white/[0.04] text-[#302A27] dark:text-white sc-type-caption font-medium transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2.5 cursor-pointer"
-                  >
-                    <GoogleMark />
-                    <span>{googleLoading ? 'Connecting...' : 'Continue with Google'}</span>
-                  </button>
-
-                  {/* Mode switch link */}
-                  <p className="mt-5 text-center sc-type-caption text-[#667085] dark:text-[var(--sc-text-muted)]">
-                    {isSignup ? 'Already have an account?' : "Don't have an account?"}{' '}
-                    <button
-                      type="button"
-                      onClick={() => onModeChange(isSignup ? 'signin' : 'signup')}
-                      className="font-semibold text-[#C65D38] hover:underline cursor-pointer"
-                    >
-                      {isSignup ? 'Log in' : 'Sign up'}
-                    </button>
-                  </p>
+                      {/* Mode switch link */}
+                      <p className="mt-5 text-center sc-type-caption text-[#667085] dark:text-[var(--sc-text-muted)]">
+                        {isSignup ? 'Already have an account?' : "Don't have an account?"}{' '}
+                        <button
+                          type="button"
+                          onClick={() => onModeChange(isSignup ? 'signin' : 'signup')}
+                          className="font-semibold text-[#C65D38] hover:underline cursor-pointer"
+                        >
+                          {isSignup ? 'Log in' : 'Sign up'}
+                        </button>
+                      </p>
+                    </>
+                  )}
                 </motion.div>
 
                 <div className="mt-5 flex items-center justify-center gap-5 sc-type-caption text-[#667085] dark:text-[var(--sc-text-subtle)]">
