@@ -203,6 +203,8 @@ function InteractiveMiniSpreadsheet() {
                           } p-0`}
                         >
                           <input
+                            id={`auth-preview-cell-${rIdx}-${cIdx}`}
+                            name={`authPreviewCell_${rIdx}_${cIdx}`}
                             type="text"
                             value={cell}
                             onFocus={() => setSelectedCell({ r: rIdx, c: cIdx })}
@@ -677,6 +679,8 @@ export function ModernLoginSignup({
                                 <div className="p-2 border-b border-[#E8E5DF] dark:border-[var(--sc-border)] relative">
                                   <Search className="w-3.5 h-3.5 text-[#667085] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                                   <input
+                                    id="auth-country-search"
+                                    name="countrySearch"
                                     type="text"
                                     value={countryQuery}
                                     onChange={(e) => setCountryQuery(e.target.value)}
@@ -870,6 +874,8 @@ export function ModernLoginSignup({
                           <div className="relative">
                             <UserIcon className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
+                              id="auth-full-name"
+                              name="name"
                               type="text"
                               value={name}
                               onChange={(e) => onNameChange(e.target.value)}
@@ -886,6 +892,8 @@ export function ModernLoginSignup({
                         <div className="relative">
                           <Mail className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
+                            id="auth-email"
+                            name="email"
                             type="email"
                             value={email}
                             onChange={(e) => onEmailChange(e.target.value)}
@@ -901,6 +909,8 @@ export function ModernLoginSignup({
                         <div className="relative">
                           <Lock className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
+                            id="auth-password"
+                            name="password"
                             type={showPassword ? 'text' : 'password'}
                             value={password}
                             onChange={(e) => {
@@ -928,6 +938,8 @@ export function ModernLoginSignup({
                           <div className="relative">
                             <Lock className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
+                              id="auth-confirm-password"
+                              name="confirmPassword"
                               type={showConfirmPassword ? 'text' : 'password'}
                               value={confirmPassword}
                               onChange={(e) => {

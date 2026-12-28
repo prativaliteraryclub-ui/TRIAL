@@ -781,6 +781,8 @@ export function AppShell({
             <div className="flex items-center gap-2.5 px-4 h-12 border-b border-[#E8E5DF] dark:border-[var(--sc-border)]">
               <Search className="w-4 h-4 text-[#77746F] shrink-0" />
               <input
+                id="global-command-search"
+                name="globalSearch"
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}

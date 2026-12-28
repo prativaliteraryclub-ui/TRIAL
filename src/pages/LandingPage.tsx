@@ -344,56 +344,81 @@ export function LandingPage({
     }
 
     const ctx = gsap.context(() => {
+      const root = rootRef.current;
+      const selectAll = (selector: string) =>
+        root ? Array.from(root.querySelectorAll<HTMLElement | SVGElement>(selector)) : [];
+
       // Crisp unified masked hero reveal timeline (no bouncing)
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-      tl.fromTo(
-        '.hero-nav-reveal',
-        { y: -12, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.45, stagger: 0.05 }
-      )
-        .fromTo(
-          '.hero-title-roll',
-          { y: '108%', opacity: 0 },
-          { y: '0%', opacity: 1, duration: 0.72 },
-          '-=0.28'
-        )
-        .fromTo(
-          '.hero-word-roll',
+      const navReveal = selectAll('.hero-nav-reveal');
+      if (navReveal.length) {
+        tl.fromTo(
+          navReveal,
+          { y: -12, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.45, stagger: 0.05 }
+        );
+      }
+
+      const wordRoll = selectAll('.hero-word-roll');
+      if (wordRoll.length) {
+        tl.fromTo(
+          wordRoll,
           { y: '110%', opacity: 0 },
           { y: '0%', opacity: 1, duration: 0.56, stagger: 0.09 },
-          '-=0.42'
-        )
-        .fromTo(
-          '.hero-para-roll',
+          '-=0.28'
+        );
+      }
+
+      const paraRoll = selectAll('.hero-para-roll');
+      if (paraRoll.length) {
+        tl.fromTo(
+          paraRoll,
           { y: '112%', opacity: 0 },
           { y: '0%', opacity: 1, duration: 0.54, stagger: 0.09 },
           '-=0.3'
-        )
-        .fromTo(
-          '.hero-cta-roll',
+        );
+      }
+
+      const ctaRoll = selectAll('.hero-cta-roll');
+      if (ctaRoll.length) {
+        tl.fromTo(
+          ctaRoll,
           { y: 16, opacity: 0 },
           { y: 0, opacity: 1, duration: 0.46, stagger: 0.08, clearProps: 'transform' },
           '-=0.28'
-        )
-        .fromTo(
-          '.hero-attr-roll',
+        );
+      }
+
+      const attrRoll = selectAll('.hero-attr-roll');
+      if (attrRoll.length) {
+        tl.fromTo(
+          attrRoll,
           { y: '110%', opacity: 0 },
           { y: '0%', opacity: 1, duration: 0.44 },
           '-=0.26'
-        )
-        .fromTo(
-          '.hero-sheet-window',
+        );
+      }
+
+      const sheetWindow = selectAll('.hero-sheet-window');
+      if (sheetWindow.length) {
+        tl.fromTo(
+          sheetWindow,
           { opacity: 0, y: 28, scale: 0.985 },
           { opacity: 1, y: 0, scale: 1, duration: 0.68, ease: 'power3.out' },
           '-=0.32'
-        )
-        .fromTo(
-          '.hero-float-card',
+        );
+      }
+
+      const floatCards = selectAll('.hero-float-card');
+      if (floatCards.length) {
+        tl.fromTo(
+          floatCards,
           { opacity: 0, y: 16, scale: 0.97 },
           { opacity: 1, y: 0, scale: 1, duration: 0.5, stagger: 0.08 },
           '-=0.44'
         );
+      }
 
       // Animated revenue counter $0 -> $24,780
       const counterObj = { val: 0 };
@@ -407,7 +432,7 @@ export function LandingPage({
       });
 
       // Draw revenue chart line
-      const revLine = document.querySelector<SVGPathElement>('.hero-rev-line');
+      const revLine = root?.querySelector<SVGPathElement>('.hero-rev-line');
       if (revLine) {
         const len = revLine.getTotalLength();
         gsap.fromTo(
@@ -418,14 +443,17 @@ export function LandingPage({
       }
 
       // Monthly growth bars rising one by one
-      gsap.fromTo(
-        '.hero-growth-bar',
-        { scaleY: 0, transformOrigin: 'bottom center' },
-        { scaleY: 1, duration: 0.65, delay: 0.7, stagger: 0.09, ease: 'power3.out' }
-      );
+      const growthBars = selectAll('.hero-growth-bar');
+      if (growthBars.length) {
+        gsap.fromTo(
+          growthBars,
+          { scaleY: 0, transformOrigin: 'bottom center' },
+          { scaleY: 1, duration: 0.65, delay: 0.7, stagger: 0.09, ease: 'power3.out' }
+        );
+      }
 
       // Smooth scroll-linked parallax drift for hero floating cards
-      gsap.utils.toArray<HTMLElement>('.hero-parallax-up').forEach((el, idx) => {
+      selectAll('.hero-parallax-up').forEach((el, idx) => {
         gsap.to(el, {
           y: -26 - idx * 12,
           ease: 'none',
@@ -439,7 +467,7 @@ export function LandingPage({
       });
 
       // Scroll-triggered section reveals (lightweight)
-      gsap.utils.toArray<HTMLElement>('.sc-reveal').forEach((el) => {
+      selectAll('.sc-reveal').forEach((el) => {
         gsap.fromTo(
           el,
           { opacity: 0, y: 26 },
@@ -882,6 +910,8 @@ export function LandingPage({
               <div className="relative w-32 sm:w-56 min-w-0">
                 <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--sc-text-subtle)] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="hero-sheet-search"
+                  name="heroSheetSearch"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -1030,6 +1060,8 @@ export function LandingPage({
                 fx
               </span>
               <input
+                id="hero-formula-bar"
+                name="heroFormulaBar"
                 type="text"
                 value={formulaDraft}
                 onChange={(e) => setFormulaDraft(e.target.value)}
@@ -1139,6 +1171,8 @@ export function LandingPage({
                             >
                               {isEditing ? (
                                 <input
+                                  id={`hero-cell-${rIdx}-${cIdx}`}
+                                  name={`heroCell_${rIdx}_${cIdx}`}
                                   autoFocus
                                   type="text"
                                   value={formulaDraft}

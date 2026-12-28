@@ -762,10 +762,12 @@ export function AuthPage({
 
                 <form onSubmit={handleSaveProfileStep} className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
+                    <label htmlFor="onboarding-display-name" className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
                       Display name <span className="font-normal text-[#77746F]">(optional)</span>
                     </label>
                     <input
+                      id="onboarding-display-name"
+                      name="displayName"
                       type="text"
                       value={name}
                       onChange={(e) => {
@@ -781,7 +783,7 @@ export function AuthPage({
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
+                      <label htmlFor="onboarding-username" className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
                         Your @username
                       </label>
                       <button
@@ -797,6 +799,8 @@ export function AuthPage({
                     <div className="relative">
                       <AtSign className="w-4 h-4 text-[#77746F] absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
+                        id="onboarding-username"
+                        name="username"
                         type="text"
                         value={handle}
                         onChange={(e) => {
@@ -835,6 +839,8 @@ export function AuthPage({
                       })}
                     </div>
                     <input
+                      id="onboarding-profession"
+                      name="profession"
                       type="text"
                       value={profession}
                       onChange={(e) => setProfession(e.target.value)}
@@ -844,10 +850,12 @@ export function AuthPage({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
+                    <label htmlFor="onboarding-referral-source" className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
                       How did you find us? <span className="font-normal text-[#77746F]">(optional)</span>
                     </label>
                     <select
+                      id="onboarding-referral-source"
+                      name="referralSource"
                       value={referralSource}
                       onChange={(e) => setReferralSource(e.target.value)}
                       className="w-full h-10 px-3.5 rounded-xl border border-[#E8E5DF] dark:border-[var(--sc-border)] bg-white dark:bg-[var(--sc-bg)] sc-type-caption text-[#252422] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#302A27]/12 focus:border-[#302A27] dark:focus:border-[#B77958]"
@@ -863,10 +871,12 @@ export function AuthPage({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
+                    <label htmlFor="onboarding-bio" className="block sc-type-caption font-semibold text-[#252422] dark:text-white">
                       Short note <span className="font-normal text-[#77746F]">(optional)</span>
                     </label>
                     <textarea
+                      id="onboarding-bio"
+                      name="bio"
                       rows={2}
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}

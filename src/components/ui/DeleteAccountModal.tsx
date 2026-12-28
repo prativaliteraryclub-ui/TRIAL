@@ -65,10 +65,12 @@ export function DeleteAccountModal({
             </p>
 
             <div className="space-y-1">
-              <label className="block sc-type-caption font-semibold text-[var(--sc-text)]">
+              <label htmlFor="delete-account-confirm" className="block sc-type-caption font-semibold text-[var(--sc-text)]">
                 Type <span className="font-mono text-red-600 dark:text-red-400">DELETE</span> to confirm
               </label>
               <input
+                id="delete-account-confirm"
+                name="deleteAccountConfirm"
                 type="text"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}

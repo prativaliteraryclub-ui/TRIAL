@@ -1123,6 +1123,8 @@ export function DashboardPage({
           </div>
         )}
         <textarea
+          id="ore-prompt-input"
+          name="orePrompt"
           ref={textareaRef}
           rows={hasConversation ? 1 : 2}
           value={prompt}
@@ -1146,6 +1148,8 @@ export function DashboardPage({
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1 min-w-0">
           <input
+            id="ore-file-upload"
+            name="oreFileUpload"
             ref={fileInputRef}
             type="file"
             accept=".csv,.tsv,.txt,.json"
@@ -1289,6 +1293,8 @@ export function DashboardPage({
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[#77746F] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
+              id="dashboard-history-search"
+              name="historySearch"
               type="text"
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
@@ -1319,6 +1325,8 @@ export function DashboardPage({
                   {isRenaming ? (
                     <div className="flex items-center gap-1 flex-1 min-w-0">
                       <input
+                        id={`rename-conversation-${conv.id}`}
+                        name="renameConversation"
                         autoFocus
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
@@ -1588,6 +1596,8 @@ export function DashboardPage({
                 {editingMsgId === msg.id ? (
                   <div className="w-full max-w-[82%] rounded-[18px] bg-white dark:bg-[#22201D] border border-[#E8E5DF] dark:border-[#33302B] p-3 space-y-2">
                     <textarea
+                      id={`edit-message-${msg.id}`}
+                      name="editMessage"
                       rows={2}
                       value={editingDraft}
                       onChange={(e) => setEditingDraft(e.target.value)}
