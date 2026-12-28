@@ -357,25 +357,29 @@ const GenerateBodySchema = z.object({
   currency: z.string().max(8).optional().default('USD'),
 });
 
+const CellValueSchema = z
+  .union([z.string(), z.number(), z.boolean(), z.null(), z.undefined()])
+  .transform((v) => (v == null ? '' : String(v)));
+
 const ModifyBodySchema = z.object({
-  instruction: z.string().min(2).max(2000),
+  instruction: z.string().trim().min(1).max(2000),
   workbook: z.object({
-    title: z.string(),
-    filename: z.string(),
+    title: z.string().optional().default('Workbook'),
+    filename: z.string().optional().default('workbook.xlsx'),
     category: z.string().optional(),
     summary: z.string().optional(),
     sheets: z.array(
       z.object({
-        name: z.string(),
+        name: z.string().optional().default('Sheet 1'),
         columns: z.array(
           z.object({
-            key: z.string(),
-            header: z.string(),
-            width: z.number(),
-            format: z.string(),
+            key: z.string().optional().default('col'),
+            header: z.string().optional().default(''),
+            width: z.union([z.number(), z.string()]).optional().transform((v) => Number(v) || 14),
+            format: z.string().optional().default('text'),
           })
         ),
-        rows: z.array(z.array(z.string())),
+        rows: z.array(z.array(CellValueSchema)),
       })
     ),
   }),
@@ -622,7 +626,7 @@ app.post('/api/spreadsheets/analyze-data', apiLimiter, async (req: Request, res:
 
 const StreamBodySchema = z.object({
   mode: z.enum(['build', 'analyze', 'formula']).default('build'),
-  prompt: z.string().min(2).max(4000),
+  prompt: z.string().trim().min(1, 'Please enter a prompt for ore.').max(4000),
   attachedData: z.string().max(120000).optional(),
   attachedFilename: z.string().max(160).optional(),
   workbook: ModifyBodySchema.shape.workbook.optional(),
@@ -630,10 +634,20 @@ const StreamBodySchema = z.object({
   currency: z.string().max(8).optional().default('USD'),
 });
 
-app.post('/api/spreadsheets/stream', apiLimiter, async (req: Request, res: Response) => {
+app.post('/api/spreadsheets/stream', apiLimiter, async (req: RequestWithMeta, res: Response) => {
   const parsed = StreamBodySchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Please provide a clear prompt for ore.' });
+    const issue = parsed.error.issues[0];
+    logEvent('warn', 'stream_validation_failed', {
+      requestId: req.requestId,
+      path: issue?.path?.join('.') || '',
+      message: issue?.message || 'Invalid request',
+    });
+    res.status(400).json({
+      error: issue?.path?.length
+        ? `Invalid request (${issue.path.join('.')}): ${issue.message}`
+        : 'Please provide a clear prompt for ore.',
+    });
     return;
   }
 
@@ -694,21 +708,39 @@ app.post('/api/spreadsheets/stream', apiLimiter, async (req: Request, res: Respo
         .join('\n\n');
     }
 
-    const interaction = await withTimeout(
-      ai.interactions.create({
-        model: 'gemini-helium',
-        system_instruction: systemInstruction,
-        input,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: WorkbookSchema,
-        },
-        store: false,
-      }),
-      STREAM_TIMEOUT_MS,
-      'ore response'
-    );
+    const heartbeatStages = [
+      'Structuring columns and formulas...',
+      'Double-checking formula references...',
+      'Putting finishing touches on your workbook...',
+    ];
+    let heartbeatIdx = 0;
+    const heartbeatTimer = setInterval(() => {
+      if (res.writableEnded) return;
+      const label = heartbeatStages[heartbeatIdx % heartbeatStages.length];
+      heartbeatIdx += 1;
+      send({ type: 'status', text: label });
+    }, 7000);
+
+    let interaction;
+    try {
+      interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: systemInstruction,
+          input,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: WorkbookSchema,
+          },
+          store: false,
+        }),
+        STREAM_TIMEOUT_MS,
+        'ore response'
+      );
+    } finally {
+      clearInterval(heartbeatTimer);
+    }
 
     markUpstreamSuccess();
     send({ type: 'status', text: 'Validating formulas and sheets...' });

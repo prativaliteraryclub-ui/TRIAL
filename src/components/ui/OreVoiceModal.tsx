@@ -170,12 +170,44 @@ export function OreVoiceModal({
         });
 
         if (!res.ok || !res.body) {
-          throw new Error('Could not reach ore right now.');
+          let errMsg = `Could not reach ore right now (HTTP ${res.status}).`;
+          try {
+            const errData = (await res.json()) as { error?: string };
+            if (errData.error) errMsg = errData.error;
+          } catch {
+            // keep fallback error
+          }
+          throw new Error(errMsg);
         }
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
+
+        const handleLine = (rawLine: string) => {
+          const trimmed = rawLine.trim();
+          if (!trimmed) return;
+          let event: {
+            type: string;
+            text?: string;
+            workbook?: Workbook;
+            explanation?: string;
+            error?: string;
+          };
+          try {
+            event = JSON.parse(trimmed);
+          } catch {
+            return;
+          }
+          if (event.type === 'chunk' && event.text) {
+            replyText += event.text;
+          } else if (event.type === 'result') {
+            if (event.workbook) generatedWorkbook = event.workbook;
+            if (event.explanation && !replyText) replyText = event.explanation;
+          } else if (event.type === 'error' && event.error) {
+            throw new Error(event.error);
+          }
+        };
 
         while (true) {
           const { value, done } = await reader.read();
@@ -185,28 +217,12 @@ export function OreVoiceModal({
           buffer = lines.pop() ?? '';
 
           for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed) continue;
-            try {
-              const event = JSON.parse(trimmed) as {
-                type: string;
-                text?: string;
-                workbook?: Workbook;
-                explanation?: string;
-                error?: string;
-              };
-              if (event.type === 'chunk' && event.text) {
-                replyText += event.text;
-              } else if (event.type === 'result') {
-                if (event.workbook) generatedWorkbook = event.workbook;
-                if (event.explanation && !replyText) replyText = event.explanation;
-              } else if (event.type === 'error' && event.error) {
-                throw new Error(event.error);
-              }
-            } catch {
-              // ignore malformed stream line
-            }
+            handleLine(line);
           }
+        }
+
+        if (buffer.trim()) {
+          handleLine(buffer);
         }
 
         if (!replyText && generatedWorkbook) {

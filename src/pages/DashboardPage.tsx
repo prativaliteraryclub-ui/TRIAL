@@ -587,6 +587,25 @@ export function DashboardPage({
             : `Build a focused spreadsheet with live Excel formulas for: ${opts.userText}`
           : opts.userText;
 
+      const sanitizedWorkbook = shouldPassWorkbook && opts.contextWorkbook
+        ? {
+            title: opts.contextWorkbook.title || 'Workbook',
+            filename: opts.contextWorkbook.filename || 'workbook.xlsx',
+            category: opts.contextWorkbook.category,
+            summary: opts.contextWorkbook.summary,
+            sheets: (opts.contextWorkbook.sheets || []).map((s) => ({
+              name: s.name || 'Sheet 1',
+              columns: (s.columns || []).map((c, idx) => ({
+                key: c.key || `col_${idx}`,
+                header: c.header || '',
+                width: Number(c.width) || 14,
+                format: c.format || 'text',
+              })),
+              rows: (s.rows || []).map((r) => (r || []).map((cell) => (cell == null ? '' : String(cell)))),
+            })),
+          }
+        : undefined;
+
       const res = await fetch('/api/spreadsheets/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -596,19 +615,21 @@ export function DashboardPage({
           prompt: finalPrompt,
           attachedData: opts.fileData || undefined,
           attachedFilename: opts.fileName || undefined,
-          workbook: shouldPassWorkbook ? opts.contextWorkbook : undefined,
+          workbook: sanitizedWorkbook,
           maxSheets: 4,
           currency,
         }),
       });
 
       if (!res.ok) {
-        let errMessage = 'Could not complete request.';
+        let errMessage = `Could not complete request (HTTP ${res.status}).`;
         try {
           const errData = (await res.json()) as { error?: string };
           if (errData.error) errMessage = errData.error;
         } catch {
-          // ignore non-json error response
+          if (res.status === 502 || res.status === 504) {
+            errMessage = 'ore took too long to respond. Try a slightly smaller prompt.';
+          }
         }
         throw new Error(errMessage);
       }
@@ -621,6 +642,40 @@ export function DashboardPage({
       const decoder = new TextDecoder();
       let buffer = '';
 
+      const processLine = async (rawLine: string) => {
+        const line = rawLine.trim();
+        if (!line) return;
+
+        let evt: {
+          type?: string;
+          text?: string;
+          workbook?: Workbook;
+          explanation?: string;
+          error?: string;
+        };
+        try {
+          evt = JSON.parse(line);
+        } catch {
+          return;
+        }
+
+        if (evt.type === 'status' && evt.text) {
+          setStatusText(evt.text);
+        } else if (evt.type === 'chunk' && typeof evt.text === 'string') {
+          streamedText += evt.text;
+          setStreamingMsgId(oreId);
+          upsertStreamingMsg(streamedText, true);
+          if (!prefersReducedMotion) {
+            await new Promise((resolve) => window.setTimeout(resolve, 18));
+          }
+        } else if (evt.type === 'result' && evt.workbook) {
+          return { workbook: evt.workbook, explanation: evt.explanation || streamedText };
+        } else if (evt.type === 'error') {
+          throw new Error(evt.error || 'Could not process request.');
+        }
+        return undefined;
+      };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -630,37 +685,19 @@ export function DashboardPage({
         buffer = lines.pop() ?? '';
 
         for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line) continue;
-
-          let evt: {
-            type?: string;
-            text?: string;
-            workbook?: Workbook;
-            explanation?: string;
-            error?: string;
-          };
-          try {
-            evt = JSON.parse(line);
-          } catch {
-            continue;
+          const result = await processLine(rawLine);
+          if (result) {
+            finalWorkbook = result.workbook;
+            finalExplanation = result.explanation;
           }
+        }
+      }
 
-          if (evt.type === 'status' && evt.text) {
-            setStatusText(evt.text);
-          } else if (evt.type === 'chunk' && typeof evt.text === 'string') {
-            streamedText += evt.text;
-            setStreamingMsgId(oreId);
-            upsertStreamingMsg(streamedText, true);
-            if (!prefersReducedMotion) {
-              await new Promise((resolve) => window.setTimeout(resolve, 18));
-            }
-          } else if (evt.type === 'result' && evt.workbook) {
-            finalWorkbook = evt.workbook;
-            finalExplanation = evt.explanation || streamedText;
-          } else if (evt.type === 'error') {
-            throw new Error(evt.error || 'Could not process request.');
-          }
+      if (buffer.trim()) {
+        const result = await processLine(buffer);
+        if (result) {
+          finalWorkbook = result.workbook;
+          finalExplanation = result.explanation;
         }
       }
 
